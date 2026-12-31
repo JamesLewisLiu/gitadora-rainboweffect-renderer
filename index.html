@@ -364,6 +364,10 @@ body .switch button[aria-pressed=true]{border-radius:6px}
 #editor #bgLabel.active{background:var(--custom)!important}
 #editor #bgLabel.active svg{color:#fff!important}
 
+.format button{padding:0 2px;font-size:12px}
+@media(max-width:1150px){.format button{font-size:11px}}
+@media(max-width:540px){.exportRow .field:first-child,.primary{grid-column:1/-1}.format button{font-size:13px}}
+
 </style>
 </head>
 <body>
@@ -487,7 +491,7 @@ body .switch button[aria-pressed=true]{border-radius:6px}
     </div>
     <div class="exportRow">
       <div class="field"><span class="label">格式</span>
-        <div class="switch format" role="group" aria-label="导出格式"><button data-fmt="GIF" aria-pressed="true">GIF</button><button data-fmt="APNG" aria-pressed="false">APNG</button><button data-fmt="WebM" aria-pressed="false">WebM</button></div>
+        <div class="switch format" role="group" aria-label="导出格式"><button data-fmt="GIF" aria-pressed="true">GIF</button><button data-fmt="APNG" aria-pressed="false">APNG</button><button data-fmt="WebM" aria-pressed="false">WebM</button><button data-fmt="MP4" aria-pressed="false">MP4</button></div>
       </div>
       <div class="field"><label for="resolution">画布尺寸</label>
         <div class="select"><select id="resolution"><option hidden id="natural" value="native">原图</option>
@@ -916,6 +920,67 @@ class FlowWebM {
   }
 }
 
+class FlowMP4 {
+ constructor(w,h,fps){
+  this.w=w+w%2;this.h=h+h%2;this.fps=fps;
+  this.samples=[];this.count=0;this.ctx=surface(this.w,this.h);
+ }
+ async init(){
+  const {w:width,h:height,fps:framerate}=this;
+  const fail=()=>new Error(t('不支持此尺寸的 AVC 编码'));
+  if(!window.VideoEncoder)throw fail();
+  for(const codec of ['avc1.42001f','avc1.42002a','avc1.420034','avc1.42003e']){
+   const cfg={codec,width,height,framerate,bitrate:Math.min(50000000,Math.max(1800000,Math.round(width*height*framerate*.45))),latencyMode:'realtime',avc:{format:'avc'}};
+   if(!(await VideoEncoder.isConfigSupported(cfg).catch(()=>null))?.supported)continue;
+   if(this.cancelled)throw fail();
+   this.enc=new VideoEncoder({error:()=>this.error=fail(),output:(chunk,meta)=>{
+    const desc=meta?.decoderConfig?.description;
+    if(desc&&!this.desc)this.desc=new Uint8Array(desc).slice();
+    const data=new Uint8Array(chunk.byteLength);chunk.copyTo(data);
+    if(Math.round(chunk.timestamp*framerate/1e6)!==this.samples.length)this.error=fail();
+    this.samples.push({data,key:chunk.type==='key'});
+   }});
+   this.enc.configure(cfg);return;
+  }
+  throw fail();
+ }
+ cancel(){this.cancelled=true;if(this.enc&&this.enc.state!=='closed')this.enc.close()}
+ async add(canvas){
+  if(!this.enc)await this.init();
+  while(this.enc.encodeQueueSize>=4&&!this.error&&!this.cancelled)await new Promise(r=>setTimeout(r,3));
+  if(this.error||this.cancelled)throw this.error||new Error();
+  const {ctx,w,h,fps}=this;
+  ctx.fillStyle=bg==='clear'?'#000':bg;ctx.fillRect(0,0,w,h);ctx.drawImage(canvas,0,0);
+  const i=this.count++,us=j=>Math.round(j*1e6/fps);
+  const frame=new VideoFrame(ctx.canvas,{timestamp:us(i),duration:us(i+1)-us(i)});
+  try{this.enc.encode(frame,{keyFrame:i%fps===0})}finally{frame.close()}
+ }
+ async finish(){
+  await this.enc.flush();
+  const {w,h,fps,count:n,samples,desc}=this;
+  if(this.error||!desc||samples.length!==n)throw this.error||new Error(t('不支持此尺寸的 AVC 编码'));
+  // Single AVC track, one time unit per frame and a front-loaded index.
+  const z=n=>new Uint8Array(n),u=(...a)=>Uint8Array.from(a.flatMap(x=>[x>>>24,x>>>16,x>>>8,x])),
+    short=x=>Uint8Array.of(x>>8,x),str=s=>new TextEncoder().encode(s);
+  const box=(tag,...parts)=>new Blob([u(8+parts.reduce((v,x)=>v+(x.size??x.length),0)),str(tag),...parts]);
+  const full=(tag,...parts)=>box(tag,u(0),...parts);
+  const matrix=u(65536,0,0,0,65536,0,0,0,0x40000000);
+  const ftyp=box('ftyp',str('isom'),u(512),str('isomiso2avc1mp41'));
+  const mvhd=full('mvhd',u(0,0,fps,n,65536,0x01000000),z(8),matrix,z(24),u(2));
+  const tkhd=box('tkhd',u(7,0,0,1,0,n),z(16),matrix,u(w*65536,h*65536));
+  const mdhd=full('mdhd',u(0,0,fps,n,0x55c40000));
+  const hdlr=full('hdlr',u(0),str('vide'),z(12),str('Video\0'));
+  const dinf=box('dinf',full('dref',u(1),box('url ',u(1))));
+  const avc=box('avc1',z(6),short(1),z(16),short(w),short(h),u(0x480000,0x480000,0),short(1),z(32),short(24),short(65535),box('avcC',desc));
+  const keys=samples.flatMap((s,i)=>s.key?[i+1]:[]);
+  const tables=[full('stsd',u(1),avc),full('stts',u(1,n,1)),full('stsc',u(1,1,n,1)),
+   full('stsz',u(0,n),...samples.map(s=>u(s.data.length))),full('stss',u(keys.length,...keys))];
+  const moov=offset=>box('moov',mvhd,box('trak',tkhd,box('mdia',mdhd,hdlr,box('minf',
+   box('vmhd',u(1,0,0)),dinf,box('stbl',...tables,full('stco',u(1,offset)))))));
+  return new Blob([ftyp,moov(ftyp.size+moov(0).size+8),box('mdat',new Blob(samples.map(s=>s.data)))],{type:'video/mp4'});
+ }
+}
+
 // M32-007 player-name palette. Match the original float32 operations in
 // order, including the subtraction after rounding. No HSV conversion.
 const hue=Array.from({length:180},(_,q)=>{
@@ -1073,7 +1138,7 @@ function compileFrame(o){
 }
 
 const translations=new Map();
-for(const row of [["虹色名字生成器","虹色名字產生器","Rainbow Name Renderer","虹色ネームメーカー","무지개 이름 생성기"],["重置","重設","Reset","リセット","초기화"],["使用说明","使用說明","Help","使い方","도움말"],["语言","語言","Language","言語","언어"],["实时预览","即時預覽","Live preview","プレビュー","실시간 미리보기"],["文字","文字","Text","文字","텍스트"],["图片","圖片","Image","画像","이미지"],["玩家名字","玩家名稱","Player name","プレーヤー名","플레이어 이름"],["字体","字型","Font","フォント","글꼴"],["字距","字距","Spacing","字間","자간"],["缩放","縮放","Scale","倍率","크기"],["流动效果","流動效果","Effect","エフェクト","효과"],["模式","模式","Mode","モード","모드"],["速度","速度","Speed","速度","속도"],["描边","描邊","Outline","縁取り","외곽선"],["背景","背景","Backdrop","背景","배경"],["透明","透明","Clear","透明","투명"],["纯黑","純黑","Black","黒","검정"],["纯白","純白","White","白","흰색"],["靛蓝","靛藍","Indigo","藍色","남색"],["自定义","自訂","Custom","任意","사용자"],["结算画面 · 四角渐变","結算畫面 · 四角漸層","Result · Diagonal","リザルト · 四隅","결과 · 대각선"],["演奏画面 · 上下渐变","演奏畫面 · 上下漸層","Play · Vertical","演奏 · 縦方向","플레이 · 세로"],["导出动画","匯出動畫","Export animation","アニメーション出力","애니메이션 내보내기"],["格式","格式","Format","形式","형식"],["画布尺寸","畫布尺寸","Canvas size","サイズ","캔버스 크기"],["帧率","影格率","Frame rate","フレームレート","프레임 속도"],["导出","匯出","Export","出力","저장"],["秒","秒","s","秒","초"],["帧","影格","frames","フレーム","프레임"],["自动","自動","Auto","自動","자동"],["点击上传或拖入图片","點選或拖入圖片","Choose or drop an image","画像を選択またはドロップ","이미지 선택 또는 끌어놓기"],["点击替换图片","點選更換圖片","Click to replace","画像を変更","이미지 교체"],["图片着色","圖片著色","Image coloring","画像の着色","이미지 채색"],["按透明轮廓填色","依透明輪廓填色","Fill silhouette","シルエット","윤곽 채우기"],["保留明暗","保留明暗","Keep shading","陰影を保持","명암 유지"],["去掉白底","去除白底","Remove white","白を透過","흰 배경 제거"],["去掉黑底","去除黑底","Remove black","黒を透過","검은 배경 제거"],["＋ 导入本地字体…","＋ 匯入本機字型…","＋ Import font…","＋ フォントを追加…","＋ 글꼴 불러오기…"],["请输入名字","請輸入名字","Enter a name","名前を入力","이름 입력"],["仅在本地处理，素材不会上传","僅在本機處理，不會上傳素材","Processed locally. No uploads.","端末内で処理し、素材は送信しません。","기기에서만 처리하며 업로드하지 않습니다."],["已暂停","已暫停","Paused","一時停止中","일시 정지"],["等待输入","等待輸入","Waiting for input","入力待ち","입력 대기"],["暂停","暫停","Pause","一時停止","일시 정지"],["播放","播放","Play","再生","재생"],["（空格）","（空白鍵）"," (Space)","（スペース）"," (스페이스)"],["回到起点","回到起點","Restart","先頭へ","처음으로"],["循环预览","循環預覽","Loop","ループ","반복"],["反向流动","反向流動","Reverse","逆方向","역방향"],["放大预览","放大預覽","Expand","拡大","확대"],["缩小预览（Esc）","縮小預覽（Esc）","Exit (Esc)","戻る（Esc）","닫기 (Esc)"],["斜体","斜體","Italic","斜体","기울임"],["描边颜色","描邊顏色","Outline color","縁の色","외곽선 색"],["自定义背景色","自訂背景色","Custom color","背景色を指定","배경색 지정"],["输入名字开始预览","輸入名字開始預覽","Enter a name to preview","名前を入力してください","이름을 입력하세요"],["拖放图片到这里，或在图片面板中上传","拖入或選取圖片","Drop an image here or choose a file","画像を選択してください","이미지를 선택하세요"],["图片中没有可见像素，请更换着色方式","圖片無可見像素，請變更著色方式","Empty mask. Change the coloring mode.","着色方法を変更してください","채색 방식을 변경하세요"],["游戏字库缺少「","遊戲字型缺少「","Missing glyphs “","未収録の「","없는 글자 ‘"],["」，将尝试用系统字体显示。","」，將嘗試用系統字型顯示。","” will use a system font if available.","」にはシステムフォントを試します。","’에 시스템 글꼴을 시도합니다."],["已恢复默认设置","已恢復預設值","Defaults restored","リセットしました","초기화 완료"],["循环预览已开启","已開啟循環預覽","Loop enabled","ループ再生オン","반복 켜짐"],["播完本圈后暂停","播完本次後暫停","Stopping after this loop","一周後に停止","이번 반복 후 정지"],["正在生成","正在產生","Rendering","出力中","생성 중"],["已生成","已產生","Saved","出力完了","저장 완료"],["再次保存","再次儲存","Save again","再保存","다시 저장"],["取消","取消","Cancel","キャンセル","취소"],["已取消导出","已取消匯出","Export canceled","出力を中止しました","저장 취소됨"],["正在取消","正在取消","Canceling","中止中","취소 중"],["读取中…","讀取中…","Loading…","読込中…","읽는 중…"],["GIF 支持循环播放，透明边缘只保留全透明或实色。","GIF 支援循環播放，邊緣只有透明或實色。","GIF loops with binary transparency.","GIF はループ再生に対応し、半透明は保持しません。","GIF는 반복 재생되며 반투명을 지원하지 않습니다."],["APNG 无损保留颜色和半透明边缘，适合叠加在其他画面上。","APNG 無損保留色彩與半透明邊緣。","APNG preserves full color and smooth transparency.","APNG は色と半透明を劣化なく保持します。","APNG는 색과 반투명을 무손실로 보존합니다."],["WebM 导出一圈无声视频，透明效果和循环播放取决于播放器。","WebM 匯出一圈無聲影片，透明與循環依播放器而定。","WebM saves one silent cycle. Transparency and looping depend on the player.","WebM は無音の一周分です。透過とループはプレーヤーに依存します。","WebM은 무음 한 주기입니다. 투명도와 반복은 플레이어에 따라 다릅니다."],["输入名字或图片","輸入名字或圖片","Text and images","文字と画像","텍스트와 이미지"],["调整 8500.00 虹色","調整 8500.00 虹色","8500.00 rainbow","8500.00 の虹色","8500.00 무지개"],["选择格式","選擇格式","File formats","出力形式","파일 형식"],["help0","自動模式依結算或演奏畫面切換遊戲字型。也可固定字型或匯入本機字型。","Auto switches game fonts between result and play modes. Choose a fixed font or import your own.","自動ではリザルトと演奏でゲームの書体が変わります。書体の固定や追加もできます。","자동 모드는 결과와 플레이 화면에 맞춰 게임 글꼴을 바꿉니다. 직접 선택하거나 불러올 수도 있습니다."],["help1","可拖入或貼上圖片。選輪廓、保留明暗或去底。GIF 保留動態。","Drop or paste an image. Fill its silhouette, preserve shading or remove a background. GIF motion is preserved.","画像をドロップまたは貼り付けます。輪郭、陰影、背景透過を選べます。GIF の動きも保持します。","이미지를 끌어놓거나 붙여넣으세요. 윤곽, 명암, 배경 제거를 선택할 수 있습니다. GIF 움직임을 유지합니다."],["help2","結算用四角漸層，演奏用上下漸層。原速每 3 秒循環 180 個色相。","Result uses four corners. Play uses a vertical gradient. Both cycle through 180 phases in 3 seconds at normal speed.","リザルトは四隅、演奏は上下のグラデーションです。標準は3秒で180段階です。","결과는 네 모서리, 플레이는 세로 그라데이션입니다. 기본 속도에서 3초에 180단계입니다."],["help3","拖動時間軸或用方向鍵選起點。空白鍵暫停。每次匯出一圈。","Scrub or use arrow keys to set the start. Space pauses playback. Export saves one cycle.","スライダーや矢印キーで開始色を設定。スペースで一時停止。一周分を保存します。","시간 막대나 방향키로 시작점을 정하세요. 스페이스로 멈추고 한 주기를 저장합니다."],["help4","GIF 為二值透明，APNG 保留半透明，WebM 透明效果依播放器而定。","GIF has binary transparency. APNG preserves partial alpha. WebM transparency depends on the player.","GIF は二値透過、APNG は半透明に対応。WebM の透過は再生環境によります。","GIF는 완전 투명만, APNG는 반투명도 지원합니다. WebM은 플레이어에 따라 다릅니다."],["help5","預覽格點不會匯出。字距以字號百分比計算。","Preview guides are excluded. Spacing is a percentage of font size.","ガイドは保存されません。字間は文字サイズの割合です。","안내선은 저장되지 않습니다. 자간은 글자 크기의 백분율입니다."],[""],["请选择图片文件。","請選擇圖片。","Choose an image file.","画像を選択してください。","이미지 파일을 선택하세요."],["无法读取这张图片，请尝试 PNG 或 JPG。","無法讀取圖片，請試用 PNG 或 JPG。","Cannot read image. Try PNG or JPG.","PNG または JPG をお試しください。","PNG 또는 JPG로 시도하세요."],["无法读取该字体，请使用 TTF、OTF、WOFF 或 WOFF2。","請使用 TTF、OTF、WOFF 或 WOFF2。","Use TTF, OTF, WOFF or WOFF2.","TTF、OTF、WOFF、WOFF2 に対応します。","TTF, OTF, WOFF, WOFF2를 사용하세요."],["粘贴的图片","貼上的圖片","Pasted image","貼り付けた画像","붙여넣은 이미지"],["导出失败。","匯出失敗。","Export failed. ","出力失敗。","저장 실패. "],["正在载入游戏字体…","正在載入遊戲字型…","Loading fonts…","フォント読込中…","글꼴 로딩 중…"],["游戏字体加载失败，请改用新版浏览器或导入字体。","請更新瀏覽器或匯入字型。","Update your browser or import a font.","ブラウザを更新するかフォントを追加してください。","브라우저를 업데이트하거나 글꼴을 추가하세요."],["恢复默认设置","還原預設值","Restore defaults","初期状態に戻す","기본값 복원"],["横幅 3:1","橫幅 3:1","Banner 3:1","バナー 3:1","배너 3:1"],["宽屏 16:9","寬螢幕 16:9","Wide 16:9","ワイド 16:9","와이드 16:9"],["方形 1:1","正方形 1:1","Square 1:1","正方形 1:1","정사각형 1:1"],[""],["图片尺寸过大","圖片尺寸過大","Image too large","画像が大きすぎます","이미지가 너무 큽니다"],[""],["请使用新版 Chrome 或 Edge 导入 GIF","請使用新版 Chrome 或 Edge 匯入 GIF","Use Chrome or Edge to import GIFs.","GIF は最新版の Chrome または Edge で読み込んでください。","GIF는 Chrome 또는 Edge에서 불러오세요."],["动图过大，请降低分辨率或帧数","動圖過大，請降低解析度或幀數","Reduce GIF dimensions or frame count.","GIF のサイズかフレーム数を減らしてください。","GIF 크기나 프레임 수를 줄이세요."]])translations.set(row[0],row);
+for(const row of [["虹色名字生成器","虹色名字產生器","Rainbow Name Renderer","虹色ネームメーカー","무지개 이름 생성기"],["重置","重設","Reset","リセット","초기화"],["使用说明","使用說明","Help","使い方","도움말"],["语言","語言","Language","言語","언어"],["实时预览","即時預覽","Live preview","プレビュー","실시간 미리보기"],["文字","文字","Text","文字","텍스트"],["图片","圖片","Image","画像","이미지"],["玩家名字","玩家名稱","Player name","プレーヤー名","플레이어 이름"],["字体","字型","Font","フォント","글꼴"],["字距","字距","Spacing","字間","자간"],["缩放","縮放","Scale","倍率","크기"],["流动效果","流動效果","Effect","エフェクト","효과"],["模式","模式","Mode","モード","모드"],["速度","速度","Speed","速度","속도"],["描边","描邊","Outline","縁取り","외곽선"],["背景","背景","Backdrop","背景","배경"],["透明","透明","Clear","透明","투명"],["纯黑","純黑","Black","黒","검정"],["纯白","純白","White","白","흰색"],["靛蓝","靛藍","Indigo","藍色","남색"],["自定义","自訂","Custom","任意","사용자"],["结算画面 · 四角渐变","結算畫面 · 四角漸層","Result · Diagonal","リザルト · 四隅","결과 · 대각선"],["演奏画面 · 上下渐变","演奏畫面 · 上下漸層","Play · Vertical","演奏 · 縦方向","플레이 · 세로"],["导出动画","匯出動畫","Export animation","アニメーション出力","애니메이션 내보내기"],["格式","格式","Format","形式","형식"],["画布尺寸","畫布尺寸","Canvas size","サイズ","캔버스 크기"],["帧率","影格率","Frame rate","フレームレート","프레임 속도"],["导出","匯出","Export","出力","저장"],["秒","秒","s","秒","초"],["帧","影格","frames","フレーム","프레임"],["自动","自動","Auto","自動","자동"],["点击上传或拖入图片","點選或拖入圖片","Choose or drop an image","画像を選択またはドロップ","이미지 선택 또는 끌어놓기"],["点击替换图片","點選更換圖片","Click to replace","画像を変更","이미지 교체"],["图片着色","圖片著色","Image coloring","画像の着色","이미지 채색"],["按透明轮廓填色","依透明輪廓填色","Fill silhouette","シルエット","윤곽 채우기"],["保留明暗","保留明暗","Keep shading","陰影を保持","명암 유지"],["去掉白底","去除白底","Remove white","白を透過","흰 배경 제거"],["去掉黑底","去除黑底","Remove black","黒を透過","검은 배경 제거"],["＋ 导入本地字体…","＋ 匯入本機字型…","＋ Import font…","＋ フォントを追加…","＋ 글꼴 불러오기…"],["请输入名字","請輸入名字","Enter a name","名前を入力","이름 입력"],["仅在本地处理，素材不会上传","僅在本機處理，不會上傳素材","Processed locally. No uploads.","端末内で処理し、素材は送信しません。","기기에서만 처리하며 업로드하지 않습니다."],["已暂停","已暫停","Paused","一時停止中","일시 정지"],["等待输入","等待輸入","Waiting for input","入力待ち","입력 대기"],["暂停","暫停","Pause","一時停止","일시 정지"],["播放","播放","Play","再生","재생"],["（空格）","（空白鍵）"," (Space)","（スペース）"," (스페이스)"],["回到起点","回到起點","Restart","先頭へ","처음으로"],["循环预览","循環預覽","Loop","ループ","반복"],["反向流动","反向流動","Reverse","逆方向","역방향"],["放大预览","放大預覽","Expand","拡大","확대"],["缩小预览（Esc）","縮小預覽（Esc）","Exit (Esc)","戻る（Esc）","닫기 (Esc)"],["斜体","斜體","Italic","斜体","기울임"],["描边颜色","描邊顏色","Outline color","縁の色","외곽선 색"],["自定义背景色","自訂背景色","Custom color","背景色を指定","배경색 지정"],["输入名字开始预览","輸入名字開始預覽","Enter a name to preview","名前を入力してください","이름을 입력하세요"],["拖放图片到这里，或在图片面板中上传","拖入或選取圖片","Drop an image here or choose a file","画像を選択してください","이미지를 선택하세요"],["图片中没有可见像素，请更换着色方式","圖片無可見像素，請變更著色方式","Empty mask. Change the coloring mode.","着色方法を変更してください","채색 방식을 변경하세요"],["游戏字库缺少「","遊戲字型缺少「","Missing glyphs “","未収録の「","없는 글자 ‘"],["」，将尝试用系统字体显示。","」，將嘗試用系統字型顯示。","” will use a system font if available.","」にはシステムフォントを試します。","’에 시스템 글꼴을 시도합니다."],["已恢复默认设置","已恢復預設值","Defaults restored","リセットしました","초기화 완료"],["循环预览已开启","已開啟循環預覽","Loop enabled","ループ再生オン","반복 켜짐"],["播完本圈后暂停","播完本次後暫停","Stopping after this loop","一周後に停止","이번 반복 후 정지"],["正在生成","正在產生","Rendering","出力中","생성 중"],["已生成","已產生","Saved","出力完了","저장 완료"],["再次保存","再次儲存","Save again","再保存","다시 저장"],["取消","取消","Cancel","キャンセル","취소"],["已取消导出","已取消匯出","Export canceled","出力を中止しました","저장 취소됨"],["正在取消","正在取消","Canceling","中止中","취소 중"],["读取中…","讀取中…","Loading…","読込中…","읽는 중…"],["GIF 支持循环播放，透明边缘只保留全透明或实色。","GIF 支援循環播放，邊緣只有透明或實色。","GIF loops with binary transparency.","GIF はループ再生に対応し、半透明は保持しません。","GIF는 반복 재생되며 반투명을 지원하지 않습니다."],["APNG 无损保留颜色和半透明边缘，适合叠加在其他画面上。","APNG 無損保留色彩與半透明邊緣。","APNG preserves full color and smooth transparency.","APNG は色と半透明を劣化なく保持します。","APNG는 색과 반투명을 무손실로 보존합니다."],["WebM 导出一圈无声视频，透明效果和循环播放取决于播放器。","WebM 匯出一圈無聲影片，透明與循環依播放器而定。","WebM saves one silent cycle. Transparency and looping depend on the player.","WebM は無音の一周分です。透過とループはプレーヤーに依存します。","WebM은 무음 한 주기입니다. 투명도와 반복은 플레이어에 따라 다릅니다."],["输入名字或图片","輸入名字或圖片","Text and images","文字と画像","텍스트와 이미지"],["调整 8500.00 虹色","調整 8500.00 虹色","8500.00 rainbow","8500.00 の虹色","8500.00 무지개"],["选择格式","選擇格式","File formats","出力形式","파일 형식"],["help0","自動模式依結算或演奏畫面切換遊戲字型。也可固定字型或匯入本機字型。","Auto switches game fonts between result and play modes. Choose a fixed font or import your own.","自動ではリザルトと演奏でゲームの書体が変わります。書体の固定や追加もできます。","자동 모드는 결과와 플레이 화면에 맞춰 게임 글꼴을 바꿉니다. 직접 선택하거나 불러올 수도 있습니다."],["help1","可拖入或貼上圖片。選輪廓、保留明暗或去底。GIF 保留動態。","Drop or paste an image. Fill its silhouette, preserve shading or remove a background. GIF motion is preserved.","画像をドロップまたは貼り付けます。輪郭、陰影、背景透過を選べます。GIF の動きも保持します。","이미지를 끌어놓거나 붙여넣으세요. 윤곽, 명암, 배경 제거를 선택할 수 있습니다. GIF 움직임을 유지합니다."],["help2","結算用四角漸層，演奏用上下漸層。原速每 3 秒循環 180 個色相。","Result uses four corners. Play uses a vertical gradient. Both cycle through 180 phases in 3 seconds at normal speed.","リザルトは四隅、演奏は上下のグラデーションです。標準は3秒で180段階です。","결과는 네 모서리, 플레이는 세로 그라데이션입니다. 기본 속도에서 3초에 180단계입니다."],["help3","拖動時間軸或用方向鍵選起點。空白鍵暫停。每次匯出一圈。","Scrub or use arrow keys to set the start. Space pauses playback. Export saves one cycle.","スライダーや矢印キーで開始色を設定。スペースで一時停止。一周分を保存します。","시간 막대나 방향키로 시작점을 정하세요. 스페이스로 멈추고 한 주기를 저장합니다."],["help4","GIF 為二值透明，APNG 保留半透明，WebM 透明效果依播放器而定。","GIF has binary transparency. APNG preserves partial alpha. WebM transparency depends on the player.","GIF は二値透過、APNG は半透明に対応。WebM の透過は再生環境によります。","GIF는 완전 투명만, APNG는 반투명도 지원합니다. WebM은 플레이어에 따라 다릅니다."],["help5","預覽格點不會匯出。字距以字號百分比計算。","Preview guides are excluded. Spacing is a percentage of font size.","ガイドは保存されません。字間は文字サイズの割合です。","안내선은 저장되지 않습니다. 자간은 글자 크기의 백분율입니다."],[""],["请选择图片文件。","請選擇圖片。","Choose an image file.","画像を選択してください。","이미지 파일을 선택하세요."],["无法读取这张图片，请尝试 PNG 或 JPG。","無法讀取圖片，請試用 PNG 或 JPG。","Cannot read image. Try PNG or JPG.","PNG または JPG をお試しください。","PNG 또는 JPG로 시도하세요."],["无法读取该字体，请使用 TTF、OTF、WOFF 或 WOFF2。","請使用 TTF、OTF、WOFF 或 WOFF2。","Use TTF, OTF, WOFF or WOFF2.","TTF、OTF、WOFF、WOFF2 に対応します。","TTF, OTF, WOFF, WOFF2를 사용하세요."],["粘贴的图片","貼上的圖片","Pasted image","貼り付けた画像","붙여넣은 이미지"],["导出失败。","匯出失敗。","Export failed. ","出力失敗。","저장 실패. "],["正在载入游戏字体…","正在載入遊戲字型…","Loading fonts…","フォント読込中…","글꼴 로딩 중…"],["游戏字体加载失败，请改用新版浏览器或导入字体。","請更新瀏覽器或匯入字型。","Update your browser or import a font.","ブラウザを更新するかフォントを追加してください。","브라우저를 업데이트하거나 글꼴을 추가하세요."],["恢复默认设置","還原預設值","Restore defaults","初期状態に戻す","기본값 복원"],["横幅 3:1","橫幅 3:1","Banner 3:1","バナー 3:1","배너 3:1"],["宽屏 16:9","寬螢幕 16:9","Wide 16:9","ワイド 16:9","와이드 16:9"],["方形 1:1","正方形 1:1","Square 1:1","正方形 1:1","정사각형 1:1"],[""],["图片尺寸过大","圖片尺寸過大","Image too large","画像が大きすぎます","이미지가 너무 큽니다"],[""],["请使用新版 Chrome 或 Edge 导入 GIF","請使用新版 Chrome 或 Edge 匯入 GIF","Use Chrome or Edge to import GIFs.","GIF は最新版の Chrome または Edge で読み込んでください。","GIF는 Chrome 또는 Edge에서 불러오세요."],["动图过大，请降低分辨率或帧数","動圖過大，請降低解析度或幀數","Reduce GIF dimensions or frame count.","GIF のサイズかフレーム数を減らしてください。","GIF 크기나 프레임 수를 줄이세요."],[""],["MP4 · AVC/H.264，透明区域填黑，奇数边长补 1 像素。","MP4 · AVC/H.264，透明區域填黑，奇數邊長補 1 像素。","MP4 · AVC/H.264. Transparency becomes black. Odd dimensions gain one pixel.","MP4 · AVC/H.264。透明部分は黒、奇数の辺は1ピクセル追加します。","MP4 · AVC/H.264. 투명 영역은 검정으로, 홀수 길이는 1픽셀 늘립니다."],["不支持此尺寸的 AVC 编码","不支援此尺寸的 AVC 編碼","AVC unavailable for this browser or size.","このブラウザまたはサイズでは AVC を利用できません。","이 브라우저 또는 크기에서 AVC를 지원하지 않습니다."]])translations.set(row[0],row);
 const langs=['zh-Hans','zh-Hant','en','ja','ko'];
 let language=0;
 function t(s){return translations.get(s)?.[language]??s}
@@ -1239,6 +1304,7 @@ function toast(message){
   noticeTimer=setTimeout(()=>$('toast').hidden=true,4700);
 }
 const hints={
+  MP4:'MP4 · AVC/H.264，透明区域填黑，奇数边长补 1 像素。',
   GIF:'GIF 支持循环播放，透明边缘只保留全透明或实色。',
   APNG:'APNG 无损保留颜色和半透明边缘，适合叠加在其他画面上。',
   WebM:'WebM 导出一圈无声视频，透明效果和循环播放取决于播放器。'
@@ -1550,9 +1616,9 @@ $('save').onclick=async()=>{
   try{
     await tick();
     check();
-    const video=fmt==='WebM'?surface(w,h):null;
+    const video=(fmt==='MP4'||fmt==='WebM')?surface(w,h):null;
     const writer=job.writer=fmt==='GIF'?new FlowGIF(w,h,transparent):
-      video?new FlowWebM(w,h,rate,transparent):new FlowAPNG(w,h,rate,count);
+      fmt==="MP4"?new FlowMP4(w,h,rate):video?new FlowWebM(w,h,rate,transparent):new FlowAPNG(w,h,rate,count);
     let last=performance.now();
     for(let i=0;i<count;i++){
       check();
