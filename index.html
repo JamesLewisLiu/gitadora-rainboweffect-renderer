@@ -1276,7 +1276,6 @@ function paint(force=false){
   const p=Math.floor(clock);
   if(p===phase&&!force)return;
   phase=p;
-  tint(wrap(direction()*p));
   if(model)ctx.putImageData(model.render(wrap(direction()*phase),phase/ticks()),0,0);
   $('seek').value=phase;
   $('elapsed').textContent=timeAt(phase).toFixed(2);
@@ -1414,6 +1413,20 @@ document.addEventListener('keydown',e=>{
   }
 });
 document.addEventListener('visibilitychange',playback);
+// The page always uses its own 60 Hz, three-second cycle.
+let pageRaf=0,pagePhase=-1;
+function animatePage(now){
+  const next=motion.matches?0:Math.floor(now*0.06)%180;
+  if(next!==pagePhase){tint(next);pagePhase=next}
+  if(!motion.matches&&!document.hidden)pageRaf=requestAnimationFrame(animatePage);
+}
+function syncPageMotion(){
+  cancelAnimationFrame(pageRaf);
+  animatePage(performance.now());
+}
+document.addEventListener('visibilitychange',syncPageMotion);
+motion.addEventListener('change',syncPageMotion);
+syncPageMotion();
 motion.addEventListener('change',e=>{playing=!e.matches;playback()});
 $('font').onchange=()=>{
   if($('font').value==='add'){
