@@ -1,4 +1,8 @@
 <!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-only
+Original renderer code is licensed under GNU AGPL version 3.
+https://www.gnu.org/licenses/agpl-3.0.html
+Third-party fonts, logo and digit artwork are excluded. -->
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
@@ -311,6 +315,55 @@ html:lang(en) #bgName{display:none}
 @media(max-width:820px){.sub{display:none}}
 @media(max-width:540px){.picker{width:33px;height:33px}.picker select{opacity:0;width:100%;padding:0}.picker svg{left:7px}.logo{width:205px}.brand{gap:0}nav{flex:none}.skill b{font-size:17px}}
 
+:root{--accent:#eee;--flow:linear-gradient(120deg,#f8f,#ff8,#8ff);--tone:#fff}
+.picker{position:relative;z-index:7}
+#langBtn{height:100%;padding:0 9px;gap:6px}
+#langBtn svg{position:static}
+#langBtn svg:last-child{width:14px}
+#language{position:absolute;right:0;top:100%;padding:6px;width:154px;background:#202126;border:1px solid #474950;border-radius:9px;box-shadow:0 10px 32px #0008}
+#language button{width:100%;height:38px;justify-content:start;padding:0 12px;border-radius:5px}
+#language button:hover,#language button[aria-pressed=true]{background-color:#36383f}
+#language button[aria-pressed=true]:after{content:'✓';margin-left:auto;color:var(--tone)}
+.skill{transform:none;gap:6px;filter:drop-shadow(0 1px 1px #000)}
+.skill>span:first-child{font:16px FlowResult}
+#digits{position:relative;width:111px;aspect-ratio:80/22;display:block;align-self:center}
+#digits i{position:absolute;background:var(--flow)}
+.fxHead{gap:4px}
+.fxHead h2{font-size:14px;letter-spacing:0}
+.skill{align-items:center}
+body :is(label,.label,.timer,.timer span,.timer em,output,.stats,.stamp,.status,.status span,h2,h3,p,small,footer span,button:not(.primary,.round,.swatch),button span,.skill>span:first-child,#empty,#counter,#notice,#notice a,#bgName,#summary,#percent,#frameCount,#missing,.toast,.viewTools span,input[type=text],select){
+ background-image:var(--flow)!important;background-clip:text!important;color:transparent!important;
+}
+body svg:not(.defs){color:var(--tone)!important}
+body .round,body .primary,body .round:hover,body .primary:hover:not(:disabled),body .dot{background:var(--flow);box-shadow:none;color:#111!important}
+body .primary svg,body .round svg{color:#111!important}
+body .switch button[aria-pressed=true],body .square[aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--tone);border-color:transparent;background-color:#303136}
+body .swatch[aria-pressed=true],.multi.active{outline-color:var(--tone)}
+body input[type=range],body #seek{--knob:var(--tone);--rail:var(--flow)}
+body input[type=range]:not(#seek){--rail:linear-gradient(to right,transparent var(--value),#45464d var(--value)),var(--flow)}
+body input[type=text]{caret-color:var(--tone)}
+body .dot{background:var(--tone)}
+body .nameBox:focus-within,body .select:focus-within{border-color:var(--tone);box-shadow:none}
+body label.swatch,body label.strokeColor{background-clip:border-box!important;background-image:none!important}
+body label.multi:not(.active){background-image:var(--flow)!important}
+body .drag .stage{background-color:#25252a}
+body .checker{background:repeating-conic-gradient(#e0e1e2 0 25%,#777b82 0 50%) center / 12px 12px}
+body .select select option,body .select select optgroup{color:#fff}
+@media(max-width:1100px){#digits{width:90px}.skill>span:first-child{font-size:13px}}
+@media(max-width:540px){#langBtn span,#langBtn svg:last-child{display:none}#langBtn{padding:0;width:100%}.picker{flex:none}}
+@media(max-width:400px){.fxHead h2 svg{display:none}#digits{width:80px}}
+body #saveText{color:#111!important;background:none!important}
+body label.multi:not(.active){background:var(--flow)!important}
+body label.strokeColor{background:var(--c)!important}
+body .multi svg{color:#111!important}
+#language{z-index:20}
+body .switch button[aria-pressed=true]{border-radius:6px}
+#save #saveText{color:#111!important;background:none!important}
+#editor label#bgLabel:not(.active){background:var(--flow)!important}
+#editor .strokeColor{background:var(--c)!important}
+#editor #bgLabel.active{background:var(--custom)!important}
+#editor #bgLabel.active svg{color:#fff!important}
+
 </style>
 </head>
 <body>
@@ -343,7 +396,7 @@ html:lang(en) #bgName{display:none}
     <nav>
       <button id="reset" title="恢复默认设置"><svg><use href="#reload"/></svg><span>重置</span></button>
       <button id="guide" title="使用说明"><svg><use href="#help"/></svg><span>使用说明</span></button>
-    <label class="picker"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg><select id="language" aria-label="语言"><option value="zh-Hans">简体中文</option><option value="zh-Hant">繁體中文</option><option value="en">English</option><option value="ja">日本語</option><option value="ko">한국어</option></select></label></nav>
+    <div class="picker"><button id="langBtn" aria-expanded="false" aria-controls="language" aria-label="语言"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg><span id="currentLang">日本語</span><svg><use href="#chev"/></svg></button><div id="language" hidden><button lang="ja">日本語</button><button lang="en">English</button><button lang="ko">한국어</button><button lang="zh-Hans">简体中文</button><button lang="zh-Hant">繁體中文</button></div></div></nav>
   </div>
 </header>
 <main class="wrap layout">
@@ -407,13 +460,13 @@ html:lang(en) #bgName{display:none}
     </div>
     <div class="adjust"><label for="scale">缩放</label><input id="scale" type="range" min="15" max="100" step="1" value="84"><output id="sizeVal" for="scale"></output></div>
     <hr>
-    <div class="fxHead"><h2><svg><use href="#wave"/></svg>流动效果</h2><span class="skill">SKILL <strong aria-label="8500.00"><b>8</b><b>5</b><b>0</b><b>0</b><b>.</b><b>0</b><b>0</b></strong></span></div>
+    <div class="fxHead"><h2><svg><use href="#wave"/></svg>流动效果</h2><span class="skill"><span>SKILL</span><span id="digits" role="img" aria-label="8500.00"></span></span></div>
     <div class="row"><label for="pattern">模式</label>
       <div class="select"><select id="pattern"><option value="result">结算画面 · 四角渐变</option><option value="hud">演奏画面 · 上下渐变</option></select><svg><use href="#chev"/></svg></div>
       <button id="reverse" class="square" aria-label="反向流动" aria-pressed="false" title="反向流动"><svg><use href="#arrow"/></svg></button>
     </div>
     <div class="adjust"><label for="speed">速度</label><input type="range" id="speed" min="0.5" max="2" value="1" step="0.1"><output id="speedVal" for="speed"></output></div>
-    <div class="adjust"><label for="stroke">描边</label><input id="stroke" type="range" min="0" max="16" step="1" value="6"><output id="strokeVal" for="stroke"></output><label class="strokeColor" title="描边颜色"><input type="color" aria-label="描边颜色" id="ink" value="#050507"></label></div>
+    <div class="adjust"><label for="stroke">描边</label><input id="stroke" type="range" min="0" max="16" step="1" value="0"><output id="strokeVal" for="stroke"></output><label class="strokeColor" title="描边颜色"><input type="color" aria-label="描边颜色" id="ink" value="#050507"></label></div>
     <div class="row background">
       <span class="label">背景</span>
       <div class="swatches" role="group" aria-label="背景颜色">
@@ -437,7 +490,7 @@ html:lang(en) #bgName{display:none}
         <div class="switch format" role="group" aria-label="导出格式"><button data-fmt="GIF" aria-pressed="true">GIF</button><button data-fmt="APNG" aria-pressed="false">APNG</button><button data-fmt="WebM" aria-pressed="false">WebM</button></div>
       </div>
       <div class="field"><label for="resolution">画布尺寸</label>
-        <div class="select"><select id="resolution">
+        <div class="select"><select id="resolution"><option hidden id="natural" value="native">原图</option>
           <optgroup label="横幅 3:1">
             <option value="480x160">480 × 160</option><option value="720x240">720 × 240</option><option value="960x320" selected>960 × 320</option><option value="1200x400">1200 × 400</option><option value="1920x640">1920 × 640</option>
           </optgroup>
@@ -461,10 +514,10 @@ html:lang(en) #bgName{display:none}
   <div class="dialogHead"><h2>使用说明</h2><button class="dismiss" aria-label="关闭说明"><svg><use href="#close"/></svg></button></div>
   <h3>输入名字或图片</h3>
   <p>内置两套 M32-007 游戏字体。自动模式下，结算使用 DFGHSGothic-W5，演奏使用 DFPGothicP-W5。可在菜单中固定字体或导入本地字体。游戏字库缺少的字符会尝试用系统字体补齐。</p>
-  <p>图片可点选、拖入或粘贴。透明图标适合按轮廓填色，照片可保留明暗，黑白底字标可选去底。动图只取一帧。</p>
+  <p>图片可点选、拖入或粘贴。透明图标适合按轮廓填色，照片可保留明暗，黑白底字标可选去底。GIF 按原帧时长播放，自动匹配整圈虹色。</p>
   <h3>调整 8500.00 虹色</h3>
   <p>结算模式按整个名字的四角着色，演奏模式沿上下方向着色。两者都采用 M32-007 的 180 个颜色相位，原速每 3 秒一圈。双向箭头可反转流动方向。</p>
-  <p>拖动时间轴可暂停并选取开头，方向键可逐相位调整，空格播放或暂停。播放时导出从零开始，暂停时从当前颜色开始。每次都导出完整一圈。</p>
+  <p>拖动时间轴可暂停并选取开头，方向键可逐相位调整，空格播放或暂停。播放时导出从零开始，暂停时从当前颜色开始。动图会导出完整周期。</p>
   <h3>选择格式</h3>
   <p>GIF 适合表情，半透明边缘会转为全透明或实色。APNG 保留柔和边缘和完整颜色。WebM 为无声视频，循环与透明显示取决于播放器。推荐用新版 Chrome 或 Edge 导出透明 WebM。</p>
   <p>预览的点阵和定位标记不会写入文件。字距按字号的百分比计算，描边随画布尺寸缩放。</p>
@@ -941,7 +994,7 @@ function compileFrame(o){
   if(mode==='text'?!word:!image)return null;
   const ctx=surface(w,h);
   const radius=o.stroke*Math.min(w/480,h/320);
-  const margin=Math.ceil(radius)+2, roomW=w-2*margin,roomH=h-2*margin;
+  const margin=mode==="image"&&!radius?0:Math.ceil(radius)+2, roomW=w-2*margin,roomH=h-2*margin;
   if(mode==='text') fitWord(ctx,o,roomW,roomH);
   else{
     const k=Math.min(roomW/image.width,roomH/image.height)*o.scale;
@@ -1020,7 +1073,7 @@ function compileFrame(o){
 }
 
 const translations=new Map();
-for(const row of [["虹色名字生成器","虹色名字產生器","Rainbow Name Renderer","虹色ネームメーカー","무지개 이름 생성기"],["重置","重設","Reset","リセット","초기화"],["使用说明","使用說明","Help","使い方","도움말"],["语言","語言","Language","言語","언어"],["实时预览","即時預覽","Live preview","プレビュー","실시간 미리보기"],["文字","文字","Text","文字","텍스트"],["图片","圖片","Image","画像","이미지"],["玩家名字","玩家名稱","Player name","プレーヤー名","플레이어 이름"],["字体","字型","Font","フォント","글꼴"],["字距","字距","Spacing","字間","자간"],["缩放","縮放","Scale","倍率","크기"],["流动效果","流動效果","Effect","エフェクト","효과"],["模式","模式","Mode","モード","모드"],["速度","速度","Speed","速度","속도"],["描边","描邊","Outline","縁取り","외곽선"],["背景","背景","Backdrop","背景","배경"],["透明","透明","Clear","透明","투명"],["纯黑","純黑","Black","黒","검정"],["纯白","純白","White","白","흰색"],["靛蓝","靛藍","Indigo","藍色","남색"],["自定义","自訂","Custom","任意","사용자"],["结算画面 · 四角渐变","結算畫面 · 四角漸層","Result · Diagonal","リザルト · 四隅","결과 · 대각선"],["演奏画面 · 上下渐变","演奏畫面 · 上下漸層","Play · Vertical","演奏 · 縦方向","플레이 · 세로"],["导出动画","匯出動畫","Export animation","アニメーション出力","애니메이션 내보내기"],["格式","格式","Format","形式","형식"],["画布尺寸","畫布尺寸","Canvas size","サイズ","캔버스 크기"],["帧率","影格率","Frame rate","フレームレート","프레임 속도"],["导出","匯出","Export","出力","저장"],["秒","秒","s","秒","초"],["帧","影格","frames","フレーム","프레임"],["自动","自動","Auto","自動","자동"],["点击上传或拖入图片","點選或拖入圖片","Choose or drop an image","画像を選択またはドロップ","이미지 선택 또는 끌어놓기"],["点击替换图片","點選更換圖片","Click to replace","画像を変更","이미지 교체"],["图片着色","圖片著色","Image coloring","画像の着色","이미지 채색"],["按透明轮廓填色","依透明輪廓填色","Fill silhouette","シルエット","윤곽 채우기"],["保留明暗","保留明暗","Keep shading","陰影を保持","명암 유지"],["去掉白底","去除白底","Remove white","白を透過","흰 배경 제거"],["去掉黑底","去除黑底","Remove black","黒を透過","검은 배경 제거"],["＋ 导入本地字体…","＋ 匯入本機字型…","＋ Import font…","＋ フォントを追加…","＋ 글꼴 불러오기…"],["请输入名字","請輸入名字","Enter a name","名前を入力","이름 입력"],["仅在本地处理，素材不会上传","僅在本機處理，不會上傳素材","Processed locally. No uploads.","端末内で処理し、素材は送信しません。","기기에서만 처리하며 업로드하지 않습니다."],["已暂停","已暫停","Paused","一時停止中","일시 정지"],["等待输入","等待輸入","Waiting for input","入力待ち","입력 대기"],["暂停","暫停","Pause","一時停止","일시 정지"],["播放","播放","Play","再生","재생"],["（空格）","（空白鍵）"," (Space)","（スペース）"," (스페이스)"],["回到起点","回到起點","Restart","先頭へ","처음으로"],["循环预览","循環預覽","Loop","ループ","반복"],["反向流动","反向流動","Reverse","逆方向","역방향"],["放大预览","放大預覽","Expand","拡大","확대"],["缩小预览（Esc）","縮小預覽（Esc）","Exit (Esc)","戻る（Esc）","닫기 (Esc)"],["斜体","斜體","Italic","斜体","기울임"],["描边颜色","描邊顏色","Outline color","縁の色","외곽선 색"],["自定义背景色","自訂背景色","Custom color","背景色を指定","배경색 지정"],["输入名字开始预览","輸入名字開始預覽","Enter a name to preview","名前を入力してください","이름을 입력하세요"],["拖放图片到这里，或在图片面板中上传","拖入或選取圖片","Drop an image here or choose a file","画像を選択してください","이미지를 선택하세요"],["图片中没有可见像素，请更换着色方式","圖片無可見像素，請變更著色方式","Empty mask. Change the coloring mode.","着色方法を変更してください","채색 방식을 변경하세요"],["游戏字库缺少「","遊戲字型缺少「","Missing glyphs “","未収録の「","없는 글자 ‘"],["」，将尝试用系统字体显示。","」，將嘗試用系統字型顯示。","” will use a system font if available.","」にはシステムフォントを試します。","’에 시스템 글꼴을 시도합니다."],["已恢复默认设置","已恢復預設值","Defaults restored","リセットしました","초기화 완료"],["循环预览已开启","已開啟循環預覽","Loop enabled","ループ再生オン","반복 켜짐"],["播完本圈后暂停","播完本次後暫停","Stopping after this loop","一周後に停止","이번 반복 후 정지"],["正在生成","正在產生","Rendering","出力中","생성 중"],["已生成","已產生","Saved","出力完了","저장 완료"],["再次保存","再次儲存","Save again","再保存","다시 저장"],["取消","取消","Cancel","キャンセル","취소"],["已取消导出","已取消匯出","Export canceled","出力を中止しました","저장 취소됨"],["正在取消","正在取消","Canceling","中止中","취소 중"],["读取中…","讀取中…","Loading…","読込中…","읽는 중…"],["GIF 支持循环播放，透明边缘只保留全透明或实色。","GIF 支援循環播放，邊緣只有透明或實色。","GIF loops with binary transparency.","GIF はループ再生に対応し、半透明は保持しません。","GIF는 반복 재생되며 반투명을 지원하지 않습니다."],["APNG 无损保留颜色和半透明边缘，适合叠加在其他画面上。","APNG 無損保留色彩與半透明邊緣。","APNG preserves full color and smooth transparency.","APNG は色と半透明を劣化なく保持します。","APNG는 색과 반투명을 무손실로 보존합니다."],["WebM 导出一圈无声视频，透明效果和循环播放取决于播放器。","WebM 匯出一圈無聲影片，透明與循環依播放器而定。","WebM saves one silent cycle. Transparency and looping depend on the player.","WebM は無音の一周分です。透過とループはプレーヤーに依存します。","WebM은 무음 한 주기입니다. 투명도와 반복은 플레이어에 따라 다릅니다."],["输入名字或图片","輸入名字或圖片","Text and images","文字と画像","텍스트와 이미지"],["调整 8500.00 虹色","調整 8500.00 虹色","8500.00 rainbow","8500.00 の虹色","8500.00 무지개"],["选择格式","選擇格式","File formats","出力形式","파일 형식"],["help0","自動模式依結算或演奏畫面切換遊戲字型。也可固定字型或匯入本機字型。","Auto switches game fonts between result and play modes. Choose a fixed font or import your own.","自動ではリザルトと演奏でゲームの書体が変わります。書体の固定や追加もできます。","자동 모드는 결과와 플레이 화면에 맞춰 게임 글꼴을 바꿉니다. 직접 선택하거나 불러올 수도 있습니다."],["help1","可拖入或貼上圖片。選輪廓、保留明暗或去底。動圖僅取一幀。","Drop or paste an image. Fill its silhouette, preserve shading or remove a background. Only one frame is used.","画像をドロップまたは貼り付けます。輪郭、陰影、背景透過を選べます。動画は一コマのみです。","이미지를 끌어놓거나 붙여넣으세요. 윤곽, 명암, 배경 제거를 선택할 수 있습니다. 한 프레임만 사용합니다."],["help2","結算用四角漸層，演奏用上下漸層。原速每 3 秒循環 180 個色相。","Result uses four corners. Play uses a vertical gradient. Both cycle through 180 phases in 3 seconds at normal speed.","リザルトは四隅、演奏は上下のグラデーションです。標準は3秒で180段階です。","결과는 네 모서리, 플레이는 세로 그라데이션입니다. 기본 속도에서 3초에 180단계입니다."],["help3","拖動時間軸或用方向鍵選起點。空白鍵暫停。每次匯出一圈。","Scrub or use arrow keys to set the start. Space pauses playback. Export saves one cycle.","スライダーや矢印キーで開始色を設定。スペースで一時停止。一周分を保存します。","시간 막대나 방향키로 시작점을 정하세요. 스페이스로 멈추고 한 주기를 저장합니다."],["help4","GIF 為二值透明，APNG 保留半透明，WebM 透明效果依播放器而定。","GIF has binary transparency. APNG preserves partial alpha. WebM transparency depends on the player.","GIF は二値透過、APNG は半透明に対応。WebM の透過は再生環境によります。","GIF는 완전 투명만, APNG는 반투명도 지원합니다. WebM은 플레이어에 따라 다릅니다."],["help5","預覽格點不會匯出。字距以字號百分比計算。","Preview guides are excluded. Spacing is a percentage of font size.","ガイドは保存されません。字間は文字サイズの割合です。","안내선은 저장되지 않습니다. 자간은 글자 크기의 백분율입니다."],[""],["请选择图片文件。","請選擇圖片。","Choose an image file.","画像を選択してください。","이미지 파일을 선택하세요."],["无法读取这张图片，请尝试 PNG 或 JPG。","無法讀取圖片，請試用 PNG 或 JPG。","Cannot read image. Try PNG or JPG.","PNG または JPG をお試しください。","PNG 또는 JPG로 시도하세요."],["无法读取该字体，请使用 TTF、OTF、WOFF 或 WOFF2。","請使用 TTF、OTF、WOFF 或 WOFF2。","Use TTF, OTF, WOFF or WOFF2.","TTF、OTF、WOFF、WOFF2 に対応します。","TTF, OTF, WOFF, WOFF2를 사용하세요."],["粘贴的图片","貼上的圖片","Pasted image","貼り付けた画像","붙여넣은 이미지"],["导出失败。","匯出失敗。","Export failed. ","出力失敗。","저장 실패. "],["正在载入游戏字体…","正在載入遊戲字型…","Loading fonts…","フォント読込中…","글꼴 로딩 중…"],["游戏字体加载失败，请改用新版浏览器或导入字体。","請更新瀏覽器或匯入字型。","Update your browser or import a font.","ブラウザを更新するかフォントを追加してください。","브라우저를 업데이트하거나 글꼴을 추가하세요."],["恢复默认设置","還原預設值","Restore defaults","初期状態に戻す","기본값 복원"],["横幅 3:1","橫幅 3:1","Banner 3:1","バナー 3:1","배너 3:1"],["宽屏 16:9","寬螢幕 16:9","Wide 16:9","ワイド 16:9","와이드 16:9"],["方形 1:1","正方形 1:1","Square 1:1","正方形 1:1","정사각형 1:1"]])translations.set(row[0],row);
+for(const row of [["虹色名字生成器","虹色名字產生器","Rainbow Name Renderer","虹色ネームメーカー","무지개 이름 생성기"],["重置","重設","Reset","リセット","초기화"],["使用说明","使用說明","Help","使い方","도움말"],["语言","語言","Language","言語","언어"],["实时预览","即時預覽","Live preview","プレビュー","실시간 미리보기"],["文字","文字","Text","文字","텍스트"],["图片","圖片","Image","画像","이미지"],["玩家名字","玩家名稱","Player name","プレーヤー名","플레이어 이름"],["字体","字型","Font","フォント","글꼴"],["字距","字距","Spacing","字間","자간"],["缩放","縮放","Scale","倍率","크기"],["流动效果","流動效果","Effect","エフェクト","효과"],["模式","模式","Mode","モード","모드"],["速度","速度","Speed","速度","속도"],["描边","描邊","Outline","縁取り","외곽선"],["背景","背景","Backdrop","背景","배경"],["透明","透明","Clear","透明","투명"],["纯黑","純黑","Black","黒","검정"],["纯白","純白","White","白","흰색"],["靛蓝","靛藍","Indigo","藍色","남색"],["自定义","自訂","Custom","任意","사용자"],["结算画面 · 四角渐变","結算畫面 · 四角漸層","Result · Diagonal","リザルト · 四隅","결과 · 대각선"],["演奏画面 · 上下渐变","演奏畫面 · 上下漸層","Play · Vertical","演奏 · 縦方向","플레이 · 세로"],["导出动画","匯出動畫","Export animation","アニメーション出力","애니메이션 내보내기"],["格式","格式","Format","形式","형식"],["画布尺寸","畫布尺寸","Canvas size","サイズ","캔버스 크기"],["帧率","影格率","Frame rate","フレームレート","프레임 속도"],["导出","匯出","Export","出力","저장"],["秒","秒","s","秒","초"],["帧","影格","frames","フレーム","프레임"],["自动","自動","Auto","自動","자동"],["点击上传或拖入图片","點選或拖入圖片","Choose or drop an image","画像を選択またはドロップ","이미지 선택 또는 끌어놓기"],["点击替换图片","點選更換圖片","Click to replace","画像を変更","이미지 교체"],["图片着色","圖片著色","Image coloring","画像の着色","이미지 채색"],["按透明轮廓填色","依透明輪廓填色","Fill silhouette","シルエット","윤곽 채우기"],["保留明暗","保留明暗","Keep shading","陰影を保持","명암 유지"],["去掉白底","去除白底","Remove white","白を透過","흰 배경 제거"],["去掉黑底","去除黑底","Remove black","黒を透過","검은 배경 제거"],["＋ 导入本地字体…","＋ 匯入本機字型…","＋ Import font…","＋ フォントを追加…","＋ 글꼴 불러오기…"],["请输入名字","請輸入名字","Enter a name","名前を入力","이름 입력"],["仅在本地处理，素材不会上传","僅在本機處理，不會上傳素材","Processed locally. No uploads.","端末内で処理し、素材は送信しません。","기기에서만 처리하며 업로드하지 않습니다."],["已暂停","已暫停","Paused","一時停止中","일시 정지"],["等待输入","等待輸入","Waiting for input","入力待ち","입력 대기"],["暂停","暫停","Pause","一時停止","일시 정지"],["播放","播放","Play","再生","재생"],["（空格）","（空白鍵）"," (Space)","（スペース）"," (스페이스)"],["回到起点","回到起點","Restart","先頭へ","처음으로"],["循环预览","循環預覽","Loop","ループ","반복"],["反向流动","反向流動","Reverse","逆方向","역방향"],["放大预览","放大預覽","Expand","拡大","확대"],["缩小预览（Esc）","縮小預覽（Esc）","Exit (Esc)","戻る（Esc）","닫기 (Esc)"],["斜体","斜體","Italic","斜体","기울임"],["描边颜色","描邊顏色","Outline color","縁の色","외곽선 색"],["自定义背景色","自訂背景色","Custom color","背景色を指定","배경색 지정"],["输入名字开始预览","輸入名字開始預覽","Enter a name to preview","名前を入力してください","이름을 입력하세요"],["拖放图片到这里，或在图片面板中上传","拖入或選取圖片","Drop an image here or choose a file","画像を選択してください","이미지를 선택하세요"],["图片中没有可见像素，请更换着色方式","圖片無可見像素，請變更著色方式","Empty mask. Change the coloring mode.","着色方法を変更してください","채색 방식을 변경하세요"],["游戏字库缺少「","遊戲字型缺少「","Missing glyphs “","未収録の「","없는 글자 ‘"],["」，将尝试用系统字体显示。","」，將嘗試用系統字型顯示。","” will use a system font if available.","」にはシステムフォントを試します。","’에 시스템 글꼴을 시도합니다."],["已恢复默认设置","已恢復預設值","Defaults restored","リセットしました","초기화 완료"],["循环预览已开启","已開啟循環預覽","Loop enabled","ループ再生オン","반복 켜짐"],["播完本圈后暂停","播完本次後暫停","Stopping after this loop","一周後に停止","이번 반복 후 정지"],["正在生成","正在產生","Rendering","出力中","생성 중"],["已生成","已產生","Saved","出力完了","저장 완료"],["再次保存","再次儲存","Save again","再保存","다시 저장"],["取消","取消","Cancel","キャンセル","취소"],["已取消导出","已取消匯出","Export canceled","出力を中止しました","저장 취소됨"],["正在取消","正在取消","Canceling","中止中","취소 중"],["读取中…","讀取中…","Loading…","読込中…","읽는 중…"],["GIF 支持循环播放，透明边缘只保留全透明或实色。","GIF 支援循環播放，邊緣只有透明或實色。","GIF loops with binary transparency.","GIF はループ再生に対応し、半透明は保持しません。","GIF는 반복 재생되며 반투명을 지원하지 않습니다."],["APNG 无损保留颜色和半透明边缘，适合叠加在其他画面上。","APNG 無損保留色彩與半透明邊緣。","APNG preserves full color and smooth transparency.","APNG は色と半透明を劣化なく保持します。","APNG는 색과 반투명을 무손실로 보존합니다."],["WebM 导出一圈无声视频，透明效果和循环播放取决于播放器。","WebM 匯出一圈無聲影片，透明與循環依播放器而定。","WebM saves one silent cycle. Transparency and looping depend on the player.","WebM は無音の一周分です。透過とループはプレーヤーに依存します。","WebM은 무음 한 주기입니다. 투명도와 반복은 플레이어에 따라 다릅니다."],["输入名字或图片","輸入名字或圖片","Text and images","文字と画像","텍스트와 이미지"],["调整 8500.00 虹色","調整 8500.00 虹色","8500.00 rainbow","8500.00 の虹色","8500.00 무지개"],["选择格式","選擇格式","File formats","出力形式","파일 형식"],["help0","自動模式依結算或演奏畫面切換遊戲字型。也可固定字型或匯入本機字型。","Auto switches game fonts between result and play modes. Choose a fixed font or import your own.","自動ではリザルトと演奏でゲームの書体が変わります。書体の固定や追加もできます。","자동 모드는 결과와 플레이 화면에 맞춰 게임 글꼴을 바꿉니다. 직접 선택하거나 불러올 수도 있습니다."],["help1","可拖入或貼上圖片。選輪廓、保留明暗或去底。GIF 保留動態。","Drop or paste an image. Fill its silhouette, preserve shading or remove a background. GIF motion is preserved.","画像をドロップまたは貼り付けます。輪郭、陰影、背景透過を選べます。GIF の動きも保持します。","이미지를 끌어놓거나 붙여넣으세요. 윤곽, 명암, 배경 제거를 선택할 수 있습니다. GIF 움직임을 유지합니다."],["help2","結算用四角漸層，演奏用上下漸層。原速每 3 秒循環 180 個色相。","Result uses four corners. Play uses a vertical gradient. Both cycle through 180 phases in 3 seconds at normal speed.","リザルトは四隅、演奏は上下のグラデーションです。標準は3秒で180段階です。","결과는 네 모서리, 플레이는 세로 그라데이션입니다. 기본 속도에서 3초에 180단계입니다."],["help3","拖動時間軸或用方向鍵選起點。空白鍵暫停。每次匯出一圈。","Scrub or use arrow keys to set the start. Space pauses playback. Export saves one cycle.","スライダーや矢印キーで開始色を設定。スペースで一時停止。一周分を保存します。","시간 막대나 방향키로 시작점을 정하세요. 스페이스로 멈추고 한 주기를 저장합니다."],["help4","GIF 為二值透明，APNG 保留半透明，WebM 透明效果依播放器而定。","GIF has binary transparency. APNG preserves partial alpha. WebM transparency depends on the player.","GIF は二値透過、APNG は半透明に対応。WebM の透過は再生環境によります。","GIF는 완전 투명만, APNG는 반투명도 지원합니다. WebM은 플레이어에 따라 다릅니다."],["help5","預覽格點不會匯出。字距以字號百分比計算。","Preview guides are excluded. Spacing is a percentage of font size.","ガイドは保存されません。字間は文字サイズの割合です。","안내선은 저장되지 않습니다. 자간은 글자 크기의 백분율입니다."],[""],["请选择图片文件。","請選擇圖片。","Choose an image file.","画像を選択してください。","이미지 파일을 선택하세요."],["无法读取这张图片，请尝试 PNG 或 JPG。","無法讀取圖片，請試用 PNG 或 JPG。","Cannot read image. Try PNG or JPG.","PNG または JPG をお試しください。","PNG 또는 JPG로 시도하세요."],["无法读取该字体，请使用 TTF、OTF、WOFF 或 WOFF2。","請使用 TTF、OTF、WOFF 或 WOFF2。","Use TTF, OTF, WOFF or WOFF2.","TTF、OTF、WOFF、WOFF2 に対応します。","TTF, OTF, WOFF, WOFF2를 사용하세요."],["粘贴的图片","貼上的圖片","Pasted image","貼り付けた画像","붙여넣은 이미지"],["导出失败。","匯出失敗。","Export failed. ","出力失敗。","저장 실패. "],["正在载入游戏字体…","正在載入遊戲字型…","Loading fonts…","フォント読込中…","글꼴 로딩 중…"],["游戏字体加载失败，请改用新版浏览器或导入字体。","請更新瀏覽器或匯入字型。","Update your browser or import a font.","ブラウザを更新するかフォントを追加してください。","브라우저를 업데이트하거나 글꼴을 추가하세요."],["恢复默认设置","還原預設值","Restore defaults","初期状態に戻す","기본값 복원"],["横幅 3:1","橫幅 3:1","Banner 3:1","バナー 3:1","배너 3:1"],["宽屏 16:9","寬螢幕 16:9","Wide 16:9","ワイド 16:9","와이드 16:9"],["方形 1:1","正方形 1:1","Square 1:1","正方形 1:1","정사각형 1:1"],[""],["图片尺寸过大","圖片尺寸過大","Image too large","画像が大きすぎます","이미지가 너무 큽니다"],[""],["请使用新版 Chrome 或 Edge 导入 GIF","請使用新版 Chrome 或 Edge 匯入 GIF","Use Chrome or Edge to import GIFs.","GIF は最新版の Chrome または Edge で読み込んでください。","GIF는 Chrome 또는 Edge에서 불러오세요."],["动图过大，请降低分辨率或帧数","動圖過大，請降低解析度或幀數","Reduce GIF dimensions or frame count.","GIF のサイズかフレーム数を減らしてください。","GIF 크기나 프레임 수를 줄이세요."]])translations.set(row[0],row);
 const langs=['zh-Hans','zh-Hant','en','ja','ko'];
 let language=0;
 function t(s){return translations.get(s)?.[language]??s}
@@ -1041,7 +1094,10 @@ function localize(){
  }
  const paragraphs=[...document.querySelectorAll('#manual p')].map(el=>[el,el.textContent]);
  function change(){
-   language=$('language').selectedIndex;
+   language=langs.indexOf(code);
+   const active=choices.find(b=>b.lang===code);
+   $('currentLang').textContent=active.textContent;
+   choices.forEach(b=>b.setAttribute('aria-pressed',String(b===active)));
    document.documentElement.lang=langs[language];
    document.title='GITADORA · '+t('虹色名字生成器');
    labels.forEach(f=>f());
@@ -1062,13 +1118,86 @@ function localize(){
    playback();paint(true);
    try{localStorage.setItem('flowLanguage',langs[language])}catch{}
  }
- try{const code=localStorage.getItem('flowLanguage');if(langs.includes(code))$('language').value=code}catch{}
- $('language').onchange=change;
+ const choices=[...$('language').children],picker=$('language').parentElement;
+ let code='ja';
+ try{const stored=localStorage.getItem('flowLanguage');if(langs.includes(stored))code=stored}catch{}
+ const show=open=>{$('language').hidden=!open;$('langBtn').setAttribute('aria-expanded',String(open))};
+ picker.onpointerenter=e=>{if(e.pointerType==='mouse')show(true)};
+ picker.onpointerleave=e=>{if(e.pointerType==='mouse')show(false)};
+ $('langBtn').onclick=e=>show(e.pointerType==='mouse'||$('language').hidden);
+ picker.onfocusout=e=>{if(!picker.contains(e.relatedTarget))show(false)};
+ picker.onkeydown=e=>{if(e.key==='Escape'){show(false);$('langBtn').focus()}};
+ document.addEventListener('pointerdown',e=>{if(!picker.contains(e.target))show(false)});
+ choices.forEach(b=>b.onclick=()=>{code=b.lang;change();show(false)});
  change();
 }
 function tint(p){
  const [a,b,c]=stops(p,false).map(v=>'rgb('+v.join(',')+')');
+ document.documentElement.style.setProperty('--tone',b);
  document.documentElement.style.setProperty('--flow','linear-gradient(to bottom right,'+a+','+b+' 50%,'+c+')');
+}
+
+const digitMasks={"05": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgQEBAQEBAQEBAQAAAAAAApP////////////8AAAAAAMv/////////////AAAAAAD//////////////wAAAAAv////UEBAQEBAQEAAAAAAT///7QAAAAAAAAAAAAAAAIH//8EAAAAAAAAAAAAAAACz//+VET09KwAAAAAAAAAAzP//7f/////bgwAAAAAAAP/////////////IFQAAAD7//////////////8sAAABh/////55CQnnw////cAAAYf//7iwAAAAAK/D///kVAAAncicAAAAAAABf////ZAAAAAAAAAAAAAAAAO///4gAAAAAAAAAAAAAAAC////Av///vgAAAAAAAAAAv///wKH///AAAAAAAAAAAOD//6CE////cQAAAAAAAEH///9tLv////A6AAAAABrg////IQC9////8GcNAEHg////oAAAE/D/////////////7goAAAA/8P//////////6TcAAAAAABOX7v//////wBwAAAAAAAAAAABEZohuHAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==", "00": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFCfwMCaYhAAAAAAAAAAOsX////////vRQAAAAAAOvT///////////9nAAAADPL////0wcHt/////0UAAJb///+XDAAAAH/////NAADu//+/AAAAAAAAo////zBE////XwAAAAAAAB////+BZv///yAAAAAAAAAAxf//t4j///8AAAAAAAAAAMX//7eA////AAAAAAAAAAC///+/gP///wAAAAAAAAAAv///v4D///8AAAAAAAAAAL///7+A////AAAAAAAAAAC///+/gP///wAAAAAAAAAAv///v4D///8AAAAAAAAAAL///7+A////AAAAAAAAAAC///+/gP///wAAAAAAAAAAv///v3L///8rAAAAAAAAAMT//7Es////dwAAAAAAACD///99AN3//+krAAAAAADE////MQBy////6VEAAFC/////xAAAAM//////////////7ysAAAAQxP//////////7ysAAAAAABCX8v//////oCsAAAAAAAAAABA9f39SDwAAAAAAAAAAAAAAAAAAAAAAAAAAAA==", "08": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFCfv7+fPwAAAAAAAQEBC8j////////IFQAAAAEBAcj//////////8gVAAABAYb/////v7//////bgAAAQHr///4OgAAL+////UAAAA7////iQAAAABm////NQAAO////zkAAAAAPf///zUAADv///9hAAAAAGb///81AAAA7///2hEAABTh///vAAAAAJb////vj4/v////gwAAAAANz///////////0RAAAAAAOu///////////9E2AAAADfL/////////////0RAAAJv////EQwAAXNr///93AADw///wGAAAAAAJ4///4wAc////mQAAAAAAAHf///8gRv///0MAAAAAAABB////QDr///8xAgIAAAAAQf///0AV////kAICAAAAAIf///8AAND///AxAgAAADby///OAABf////8GEACWPs////ZAAAAL///////v7+/v//qgAAAAAQ0f////7+/v7/0RAAAAAAAA+D///+/v7+gwAAAAAAAAAAAA9ce3s6GgAAAAAAAAAAAAAAAAAAAAAAAAAAAA==", "13": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQP//vwAAAAAAAAAAAAAAAED//78AAAAAAAAAAAAAAABA//+/AAAAAAAAAAAAAAAAQP//vwAAAAAAAAAAAAAAAED//78AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="};
+for(const [i,id] of ['08','05','00','00','13','00','00'].entries()){
+ const ctx=surface(16,28),data=ctx.createImageData(16,28),a=atob(digitMasks[id]);
+ for(let j=0;j<a.length;j++)data.data[j*4+3]=a.charCodeAt(j);
+ ctx.putImageData(data,0,0);
+ const glyph=document.createElement('i'),k=i<5?.75:.65;
+ glyph.style.cssText='left:'+([6,19,32,45,54,63,74][i]-8*k)*1.25+'%;top:'+((i<5?11:12)-14*k)/22*100+'%;width:'+20*k+'%;height:'+28*k/22*100+'%;mask:url('+ctx.canvas.toDataURL()+') center/100% 100% no-repeat';
+ document.getElementById('digits').append(glyph);
+}
+
+
+let animation=null;
+const animated=()=>mode==='image'&&animation;
+function cycles(){
+ const base=3/speed(),a=animated();
+ if(!a)return {seconds:base,rainbows:1,repeats:1};
+ const repeats=Math.max(1,Math.round(base/a.duration));
+ const seconds=a.duration*repeats;
+ return {seconds,rainbows:Math.max(1,Math.round(seconds/base)),repeats};
+}
+const ticks=()=>cycles().rainbows*180;
+const rollover=x=>((x%ticks())+ticks())%ticks();
+async function decodeGIF(file,token){
+ if(typeof ImageDecoder==='undefined')throw Error(t('请使用新版 Chrome 或 Edge 导入 GIF'));
+ const dec=new ImageDecoder({data:await file.arrayBuffer(),type:'image/gif',preferAnimation:true});
+ try{
+  await dec.tracks.ready;
+  const total=dec.tracks.selectedTrack.frameCount;
+  if(total<=1)return null;
+  const list=[];let duration=0;
+  for(let i=0;i<total;i++){
+   if(imageToken!==token)return null;
+   const {image:frame}=await dec.decode({frameIndex:i});
+   try{
+    const w=frame.displayWidth,h=frame.displayHeight;
+    if(w*h*total>80000000)throw Error(t('动图过大，请降低分辨率或帧数'));
+    const c=surface(w,h);
+    c.drawImage(frame,0,0);
+    duration+=(frame.duration||100000)/1e6;
+    list.push({canvas:c.canvas,end:duration});
+   }finally{frame.close()}
+  }
+  return {list,duration};
+ }finally{dec.close()}
+}
+function compileMotion(opt,a){
+ let last=null,layer=null;
+ const blank=new ImageData(opt.w,opt.h);
+ if(opt.bg!=='clear'){
+  const color=[...rgb(opt.bg),255];
+  for(let j=0;j<blank.data.length;j+=4)blank.data.set(color,j);
+ }
+ return {w:opt.w,h:opt.h,transparent:opt.bg==='clear',render(p,fraction){
+  const time=(fraction*cycles().repeats%1)*a.duration;
+  const item=a.list.find(x=>x.end>time+1e-8)||a.list.at(-1);
+  if(last!==item){
+    layer=compileFrame({...opt,image:item.canvas});
+    last=item;
+  }
+  return layer?layer.render(p):blank;
+ }};
 }
 
 const $=id=>document.getElementById(id);
@@ -1101,9 +1230,9 @@ let readingImage=false,readingFont=false;
 const speed=()=>Number($('speed').value);
 const direction=()=>isOn('reverse')?-1:1;
 const fps=()=>Number($('fps').value);
-const frames=()=>Math.round(3*fps()/speed());
-const timeAt=p=>p/(60*speed());
-const modeSettings={text:{scale:'84',stroke:'6'},image:{scale:'94',stroke:'0'}};
+const frames=()=>Math.max(1,Math.round(cycles().seconds*fps()));
+const timeAt=p=>p*cycles().seconds/ticks();
+const modeSettings={text:{scale:'84',stroke:'0'},image:{scale:'100',stroke:'0'}};
 function toast(message){
   clearTimeout(noticeTimer);
   $('toast').hidden=false;$('toast').textContent=message;
@@ -1124,10 +1253,11 @@ function ready(){
   $('saveText').textContent=loading&&!failedFonts.has(chosenFont())?''+t('读取中…')+'':''+t('导出')+' '+fmt;
 }
 function configure(){
+  clock=rollover(clock);$('seek').max=ticks()-1;
   clearLink();
   ready();
   $('summary').textContent=(frames()/fps()).toFixed(2)+' '+t('秒')+' · '+frames()+' '+t('帧')+'';
-  $('duration').textContent=(3/speed()).toFixed(2);
+  $('duration').textContent=cycles().seconds.toFixed(2);
   for(const [id,output,value] of [
     ['spacing','gapVal',$('spacing').value+'%'],
     ['scale','sizeVal',$('scale').value+'%'],
@@ -1147,7 +1277,7 @@ function paint(force=false){
   if(p===phase&&!force)return;
   phase=p;
   tint(wrap(direction()*p));
-  if(model)ctx.putImageData(model.render(wrap(direction()*phase)),0,0);
+  if(model)ctx.putImageData(model.render(wrap(direction()*phase),phase/ticks()),0,0);
   $('seek').value=phase;
   $('elapsed').textContent=timeAt(phase).toFixed(2);
 }
@@ -1162,16 +1292,16 @@ function playback(){
   if(playing&&model&&!job&&!document.hidden)raf=requestAnimationFrame(animate);
 }
 function animate(now){
-  if(previous!==null)clock+=(now-previous)*.06*speed();
+  if(previous!==null)clock+=(now-previous)*ticks()/(1000*cycles().seconds);
   previous=now;
-  if(clock>=180&&!isOn('repeatBtn')){
-    clock=179;playing=false;paint();playback();return;
+  if(clock>=ticks()&&!isOn('repeatBtn')){
+    clock=ticks()-1;playing=false;paint();playback();return;
   }
-  clock=wrap(clock);
+  clock=rollover(clock);
   paint();raf=requestAnimationFrame(animate);
 }
 function settings(){
-  const [w,h]=$('resolution').value.split('x').map(Number);
+  const [w,h]=$('resolution').value==='native'&&image?[image.width,image.height]:$('resolution').value.split('x').map(Number);
   return {w,h,mode,word:$('name').value,font:chosenFont(),slant:isOn('slant'),
     spacing:Number($('spacing').value),scale:$('scale').value/100,stroke:Number($('stroke').value),
     image,mask:$('mask').value,ink:$('ink').value,bg,hud:$('pattern').value==='hud'};
@@ -1187,7 +1317,7 @@ function rebuild(){
   if(view.width!==opt.w||view.height!==opt.h){view.width=opt.w;view.height=opt.h}
   model=null;
   const pending=opt.mode==='text'&&opt.font!=='imported'&&!gameFonts.has(opt.font);
-  if(!pending)try{model=compileFrame(opt)}catch(error){toast(''+t('无法渲染素材。')+''+error.message)}
+  if(!pending)try{model=animated()?compileMotion(opt,animation):compileFrame(opt)}catch(error){toast(''+t('无法渲染素材。')+''+error.message)}
   $('empty').hidden=!!model;
   if(!model){
     ctx.clearRect(0,0,opt.w,opt.h);
@@ -1198,8 +1328,10 @@ function rebuild(){
   paint(true);playback();
 }
 function selectMode(value,run=true){
-  modeSettings[mode]={scale:$('scale').value,stroke:$('stroke').value};
+  modeSettings[mode]={resolution:$('resolution').value,scale:$('scale').value,stroke:$('stroke').value};
   mode=value;
+  $('natural').hidden=mode!=='image'||!image;
+  $('resolution').value=modeSettings[mode].resolution||'960x320';
   for(const id of ['scale','stroke']) $(id).value=modeSettings[mode][id];
   $('textFields').hidden=mode!=='text'; $('imageFields').hidden=mode!=='image';
   for(const b of all('[data-mode]'))b.setAttribute('aria-pressed',String(b.dataset.mode===mode));
@@ -1217,7 +1349,7 @@ function selectBg(value,label){
   bg=custom?$('bgColor').value:value;
   for(const b of all('[data-bg]'))b.setAttribute('aria-pressed',String(b.dataset.bg===value));
   $('bgLabel').classList.toggle('active',custom);
-  $('bgLabel').style.background=custom?bg:'';
+  $('bgLabel').style.setProperty('--custom',custom?bg:'');
   $('bgLabel').querySelector('svg').style.color=custom?'white':'';
   $('bgName').textContent=label;
   rebuild();
@@ -1242,10 +1374,10 @@ $('fps').onchange=configure;
 $('speed').oninput=()=>{configure();paint(true);previous=null};
 $('reverse').onclick=()=>{
   pressed('reverse',!isOn('reverse'));
-  clock=wrap(-Math.floor(clock));configure();paint(true);previous=null;
+  if(!animated())clock=rollover(-Math.floor(clock));configure();paint(true);previous=null;
 };
 $('toggle').onclick=()=>{
-  if(!playing&&phase===179)clock=0;
+  if(!playing&&phase===ticks()-1)clock=0;
   playing=!playing;paint();playback();
 };
 $('start').onclick=()=>{clock=0;previous=null;paint(true)};
@@ -1254,7 +1386,7 @@ $('repeatBtn').onclick=()=>{
   toast(isOn('repeatBtn')?''+t('循环预览已开启')+'':''+t('播完本圈后暂停')+'');
 };
 function seek(p){
-  clock=wrap(p);playing=false;playback();paint(true);
+  clock=rollover(p);playing=false;playback();paint(true);
 }
 $('seek').oninput=()=>seek(Number($('seek').value));
 $('seek').onpointerdown=()=>{if(model)seek(Math.floor(clock))};
@@ -1315,24 +1447,29 @@ async function loadImage(file){
   const token=++imageToken,url=URL.createObjectURL(file);
   readingImage=true;ready();
   try{
+    const anim=file.type==='image/gif'||/\.gif$/i.test(file.name)?await decodeGIF(file,token):null;
     const img=new Image();
     img.src=url;
     await img.decode();
     if(job||token!==imageToken)return;
     const w=img.naturalWidth,h=img.naturalHeight;
     if(!w||!h) throw new Error();
-    const k=Math.min(1,3072/Math.max(w,h));
+    if(w*h>16777216||Math.max(w,h)>16384){toast(t('图片尺寸过大'));return}
+    const k=1;
     const temp=surface(Math.max(1,Math.round(w*k)),Math.max(1,Math.round(h*k)));
     temp.drawImage(img,0,0,temp.canvas.width,temp.canvas.height);
     const raw=temp.getImageData(0,0,temp.canvas.width,temp.canvas.height).data;
     let transparent=false;
     for(let i=3;i<raw.length;i+=4){if(raw[i]<245){transparent=true;break}}
-    image=temp.canvas;
+    animation=anim;clock=0;
+    image=anim?anim.list[0].canvas:temp.canvas;
     $('mask').value=transparent?'alpha':'shade';
     $('imgName').textContent=file.name||''+t('粘贴的图片')+'';
     $('imgHint').textContent=w+' × '+h+'  ·  '+t('点击替换图片')+'';
-    selectMode('image');
-  }catch{if(token===imageToken)toast(''+t('无法读取这张图片，请尝试 PNG 或 JPG。')+'')}
+    $('natural').textContent=w+' × '+h;
+    selectMode('image',false);
+    $('resolution').value='native';$('scale').value='100';rebuild();
+  }catch(err){if(token===imageToken)toast(err.name==='Error'?err.message:''+t('无法读取这张图片，请尝试 PNG 或 JPG。')+'')}
   finally{
     URL.revokeObjectURL(url);
     if(token===imageToken){readingImage=false;ready()}
@@ -1351,13 +1488,13 @@ for(const type of ['dragover','dragleave','drop'])document.addEventListener(type
   if(type==='drop'&&!$('manual').open)loadImage(e.dataTransfer.files[0]);
 });
 $('reset').onclick=()=>{
-  imageToken++;fontToken++;image=null;readingImage=readingFont=false;
+  imageToken++;fontToken++;image=null;animation=null;readingImage=readingFont=false;
   if(font)document.fonts.delete(font);
   font=null;activeFont='auto';trackingEdited=false;
   $('font').querySelector('[value=imported]')?.remove();
   for(const el of all('input:not([type=file])'))el.value=el.defaultValue;
   for(const el of all('select'))el.value=(el.querySelector('option[selected]')||el.querySelector('option')).value;
-  mode='text';modeSettings.image={scale:'94',stroke:'0'};
+  $('resolution').value='960x320';mode='text';modeSettings.image={scale:'100',stroke:'0'};
   $('imgName').textContent=''+t('点击上传或拖入图片')+'';
   $('imgHint').textContent='PNG、JPG、WebP、SVG、GIF';
   pressed('slant',false);pressed('repeatBtn',true);pressed('reverse',false);
@@ -1406,8 +1543,8 @@ $('save').onclick=async()=>{
     let last=performance.now();
     for(let i=0;i<count;i++){
       check();
-      const p=wrap(dir*(offset+Math.floor(180*i/count)));
-      const frame=source.render(p);
+      const p=wrap(dir*(offset+Math.floor(ticks()*i/count)));
+      const frame=source.render(p,(offset/ticks()+i/count)%1);
       if(video){
         video.putImageData(frame,0,0);
         await writer.add(video.canvas);
@@ -1443,6 +1580,7 @@ for(const key of ['result','hud']){
     if(mode==='text'&&key===chosenFont())rebuild();
   });
 }
+
 
 localize();
 </script>
